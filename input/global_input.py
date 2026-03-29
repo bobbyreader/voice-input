@@ -34,6 +34,16 @@ class GlobalInput:
         pyperclip.copy(text)
         time.sleep(0.1)
 
-        # 模拟 Cmd+V 粘贴
-        pyautogui.hotkey("command", "v")
+        # 使用 AppleScript 模拟 Cmd+V 粘贴
+        try:
+            import subprocess
+            subprocess.run([
+                'osascript', '-e',
+                'tell application "System Events" to keystroke "v" using command down'
+            ], check=True, capture_output=True)
+        except Exception as e:
+            print(f"AppleScript paste failed: {e}")
+            # 备用：使用 pyautogui
+            pyautogui.hotkey("command", "v")
+
         time.sleep(0.2)

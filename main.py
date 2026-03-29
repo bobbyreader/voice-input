@@ -10,8 +10,7 @@ import time
 from audio.recorder import AudioRecorder
 from recognition.whisper_client import WhisperClient
 from nlp.ollama_client import OllamaClient
-from ui.status_window import StatusWindow
-from ui.preview_window import PreviewWindow
+from ui.ui_manager import UIManager
 from input.global_input import GlobalInput
 from utils.hotkey import GlobalHotkeyListener
 
@@ -44,13 +43,8 @@ class VoiceInputApp:
             self.config.get("ollama_host", "http://localhost:11434"),
             self.config.get("ollama_model", "qwen3.5")
         )
-        self.status_window = StatusWindow()
-        self.preview_window = PreviewWindow(on_confirm=self._on_confirm, on_cancel=self._on_cancel)
+        self.ui = UIManager(on_confirm=self._on_confirm, on_cancel=self._on_cancel)
         self.global_input = GlobalInput()
-
-        # 启动 UI 窗口
-        self.status_window.start()
-        self.preview_window.start()
 
     def _setup_hotkey(self):
         """设置全局快捷键"""
@@ -64,14 +58,14 @@ class VoiceInputApp:
         """热键按下：开始录音"""
         if self.state == "idle":
             self.state = "recording"
-            self.status_window.show("🎤 录音中...")
+            self.ui.show_status("🎤 录音中...")
             self.recorder.start_recording()
 
     def _on_release(self):
         """热键松开：停止录音并处理"""
         if self.state == "recording":
             self.state = "processing"
-            self.status_window.show("⚙️ 识别中...")
+            self.ui.show_status("⚙️ 识别中...")
             audio_file = self.recorder.stop_recording()
 
             # 在后台线程处理
@@ -83,52 +77,48 @@ class VoiceInputApp:
             # Whisper 识别
             text = self.whisper.transcribe(audio_file)
             if not text:
-                self.status_window.show("❌ 未检测到语音")
+                self.ui.show_status("❌ 未检测到语音")
                 time.sleep(2)
+                self.ui.hide_status()
                 self.state = "idle"
                 return
 
             # Ollama 标点优化
-            self.status_window.show("✏️ 优化文字...")
+            self.ui.show_status("✏️ 优化文字...")
             text = self.ollama.punctuate(text)
 
             # 显示预览窗口
             self.state = "previewing"
-            self.preview_window.show(text)
+            self.ui.show_preview(text)
 
         except Exception as e:
             print(f"处理失败: {e}")
-            self.status_window.show(f"❌ 错误: {str(e)[:20]}")
+            self.ui.show_status(f"❌ 错误: {str(e)[:20]}")
             time.sleep(3)
+            self.ui.hide_status()
             self.state = "idle"
 
     def _on_confirm(self, text: str):
         """用户确认发送"""
         self.state = "sending"
-        self.status_window.show("📝 输入中...")
+        self.ui.show_status("📝 输入中...")
         self.global_input.input_text(text)
-        self.status_window.show("✅ 已发送")
+        self.ui.show_status("✅ 已发送")
         time.sleep(1)
+        self.ui.hide_status()
         self.state = "idle"
 
     def _on_cancel(self):
         """用户取消"""
         self.state = "idle"
-        self.status_window.show("❌ 已取消")
+        self.ui.show_status("❌ 已取消")
         time.sleep(1)
+        self.ui.hide_status()
 
     def run(self):
-        print("VoiceInput 已启动")
-        print(f"快捷键: {self.config['hotkey']}")
-        print("按 Ctrl+C 退出")
-
-        try:
-            while True:
-                time.sleep(0.1)
-        except KeyboardInterrupt:
-            print("\n退出...")
-            self.hotkey.stop()
-            sys.exit(0)
+        """运行主循环"""
+        # 在主线程运行 UI
+        self.ui.run()
 
 
 if __name__ == "__main__":

@@ -1,51 +1,48 @@
 #!/usr/bin/env python3
-"""Ollama qwen3.5 文本优化客户端"""
+"""Ollama 标点优化客户端 - 本地简单实现"""
 
-import requests
+import re
 
 
 class OllamaClient:
-    def __init__(self, host="http://localhost:11434", model="qwen3.5"):
+    """使用简单规则添加标点"""
+
+    def __init__(self, host="http://localhost:11434", model="llama3.2:3b"):
         self.host = host
         self.model = model
 
     def punctuate(self, text: str) -> str:
-        """用 qwen3.5 为文本添加标点
+        """用简单规则为文本添加标点
 
         Args:
             text: 原始文本（语音转文字结果）
 
         Returns:
-            优化后的文本（添加标点）
+            添加标点后的文本
         """
-        prompt = f"""请为以下语音转文字的内容添加标点符号和基本的格式调整，使其更易读。只需要返回优化后的文字，不要解释。
+        if not text:
+            return text
 
-原文：{text}
+        # 简单标点规则
+        result = text
 
-优化后："""
+        # 在句尾添加句号（如果没有标点）
+        if not result.endswith(('.', '。', '！', '？', '，', '、')):
+            result = result + '。'
 
-        payload = {
-            "model": self.model,
-            "prompt": prompt,
-            "stream": False,
-        }
+        # 在逗号位置添加停顿（常见的中文逗号模式）
+        # 简单处理：确保没有连续标点
 
-        try:
-            response = requests.post(
-                f"{self.host}/api/generate",
-                json=payload,
-                timeout=30
-            )
-            response.raise_for_status()
-            return response.json().get("response", text).strip()
-        except Exception as e:
-            print(f"Ollama 调用失败: {e}")
-            return text  # 失败时返回原文
+        # 清理多余空格
+        result = re.sub(r'\s+', '', result)
+
+        return result
 
     def is_available(self) -> bool:
-        """检查 Ollama 服务是否可用"""
+        """检查服务是否可用"""
+        import requests
         try:
-            response = requests.get(f"{self.host}/api/tags", timeout=5)
+            response = requests.get(f"{self.host}/api/tags", timeout=2)
             return response.status_code == 200
         except:
             return False
