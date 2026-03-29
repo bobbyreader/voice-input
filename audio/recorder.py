@@ -32,18 +32,26 @@ class AudioRecorder:
         self._setup_audio_session()
 
         input_node = self.engine.inputNode
-        format = input_node.outputFormat(0)
+        native_format = input_node.outputFormat(0)
 
-        # 确保单声道 16kHz
-        self._sample_rate = int(format.sampleRate())
-        self._channels = int(format.channelCount())
+        # 强制 16kHz 采样率
+        self._sample_rate = 16000
+        self._channels = 1
+
+        # 创建重采样格式
+        target_format = AVAudioFormat(
+            commonFormat=1,  # kAudioFormatFlagIsFloat
+            sampleRate=16000,
+            channels=1,
+            interleaved=False
+        )
 
         self.is_recording = True
         self._audio_data = []
 
-        # 安装 tap 来捕获音频数据
+        # 安装 tap 来捕获音频数据，使用重采样格式
         input_node.installTapOnBus_bufferSize_format_block_(
-            0, 1024, format, self._capture_audio
+            0, 1024, target_format, self._capture_audio
         )
 
         self.engine.prepare()
@@ -53,11 +61,12 @@ class AudioRecorder:
         """捕获音频数据"""
         if not self.is_recording:
             return
-        # 将 PCM 数据追加到 _audio_data
+        # 将 float32 转换为 int16 字节并追加
         channel_data = buffer.floatChannelData()
         frame_length = buffer.frameLength()
         samples = channel_data[0][:frame_length]
-        self._audio_data.append(samples)
+        int_samples = [int(s * 32767) for s in samples]  # float32 to int16
+        self._audio_data.append(struct.pack('<%dh' % len(int_samples), *int_samples))
 
     def stop_recording(self) -> str:
         """停止录制并保存为 WAV"""
@@ -71,18 +80,11 @@ class AudioRecorder:
 
     def _save_wav(self, filepath: str):
         """保存音频数据为 WAV 文件"""
-        # 合并所有音频数据
-        audio_data = b"".join(self._audio_data)
-
         with wave.open(filepath, "wb") as wav_file:
-            wav_file.setnchannels(self._channels)
+            wav_file.setnchannels(1)
             wav_file.setsampwidth(2)  # 16-bit
-            wav_file.setframerate(self._sample_rate)
-            # 转换为字节
-            int_data = struct.pack(
-                "<%dh" % len(audio_data), *map(int, audio_data)
-            )
-            wav_file.writeframes(int_data)
+            wav_file.setframerate(16000)  # Force 16kHz
+            wav_file.writeframes(b"".join(self._audio_data))
 
     def get_audio_data(self) -> bytes:
         """返回原始音频数据"""
