@@ -15,16 +15,12 @@ class WhisperClient:
         """确保模型已下载"""
         if not os.path.exists(self.model_path):
             print(f"下载 whisper {self.model} 模型...")
-            # 使用 whisper-cli 下载模型
-            cmd = [
+            # whisper-cli 模型下载使用 -m 参数指定模型，会自动下载
+            subprocess.run([
                 "whisper-cli",
-                "-m", f"ggml-{self.model}.bin",
-                "-f", "/dev/null",
-                "-dl", self.model,
-            ]
-            result = subprocess.run(cmd)
-            if result.returncode != 0:
-                raise RuntimeError(f"模型下载失败")
+                "-m", self.model,  # e.g., "medium"
+                "-f", "/dev/null"
+            ], check=True)
 
     def transcribe(self, audio_file: str, language: str = "zh") -> str:
         """将音频文件转为文字
@@ -36,12 +32,16 @@ class WhisperClient:
         Returns:
             转录文本
         """
+        if not os.path.exists(audio_file):
+            raise FileNotFoundError(f"音频文件不存在: {audio_file}")
+
         # 确保模型存在
         if not os.path.exists(self.model_path):
             self.ensure_model()
 
-        # 生成输出文件路径
-        txt_file = audio_file.replace(".wav", ".txt")
+        # 使用 whisper-cli 的 -of 参数指定输出文件名
+        base = audio_file.rsplit(".wav", 1)[0]
+        txt_file = f"{base}.txt"
 
         cmd = [
             "whisper-cli",
@@ -50,7 +50,7 @@ class WhisperClient:
             "-l", language,
             "--no-timestamps",
             "-otxt",
-            "-of", audio_file.replace(".wav", ""),
+            "-of", base,
         ]
 
         result = subprocess.run(cmd, capture_output=True, text=True)
