@@ -1,0 +1,7 @@
+hotkey: "Option+S"
+whisper_model: "medium"
+ollama_model: "qwen3.5"
+ollama_host: "http://localhost:11434"
+preview_timeout: 30
+audio_temp_dir: "~/.voice-input"
+window_position: "right-bottom"
