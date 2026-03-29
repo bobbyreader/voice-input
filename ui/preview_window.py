@@ -52,5 +52,7 @@ class PreviewWindow:
             self.on_cancel()
 
     def start(self):
+        if not self.root:
+            self._setup_window()
         t = threading.Thread(target=self.root.mainloop, daemon=True)
         t.start()
