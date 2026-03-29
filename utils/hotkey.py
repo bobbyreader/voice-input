@@ -53,13 +53,6 @@ class GlobalHotkeyListener:
                 if self.option_down and self.on_press:
                     self.on_press()
 
-        elif event_type == NSEvent.NSKeyUp:
-            # 检查 S 键 (keycode 1)
-            if event.keyCode() == 1:
-                self.s_down = False
-                if self.on_release:
-                    self.on_release()
-
     def start(self):
         """启动监听"""
         if self.is_running:
